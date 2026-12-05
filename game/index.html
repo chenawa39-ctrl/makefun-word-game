@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SPELLWORM — Eat the word. In order.</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='30' cy='62' r='20' fill='%2365a30d'/%3E%3Ccircle cx='58' cy='55' r='24' fill='%23a3e635'/%3E%3Ccircle cx='82' cy='48' r='17' fill='%23bef264'/%3E%3Ccircle cx='87' cy='43' r='4' fill='%231a2e05'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --ink:#f7f3e3; --dim:#b9cdbd; --amber:#fbbf24; --lime:#a3e635;
+    --coral:#fb7185; --panel:rgba(10,32,28,.82); --line:rgba(247,243,227,.16);
+  }
+  html,body{ height:100%; }
+  body{
+    font-family:"Avenir Next","Segoe UI",system-ui,-apple-system,sans-serif;
+    color:var(--ink); overflow:hidden;
+    background:
+      radial-gradient(1100px 620px at 18% -10%, #1d5c46 0%, transparent 55%),
+      radial-gradient(900px 700px at 105% 110%, #274b73 0%, transparent 55%),
+      linear-gradient(160deg,#0a211c 0%,#0b1f2a 58%,#0d1830 100%);
+  }
+  #app{ height:100%; max-width:1240px; margin:0 auto; padding:14px 18px 12px;
+        display:flex; flex-direction:column; gap:10px; }
+  header{ display:flex; align-items:center; gap:18px; }
+  .logo{ font-size:30px; font-weight:900; letter-spacing:.14em; line-height:1; white-space:nowrap; }
+  .logo .w{ color:var(--lime); } .logo .dot{ color:var(--amber); }
+  .tagline{ color:var(--dim); font-size:14px; font-weight:600; letter-spacing:.04em; }
+  .hud{ margin-left:auto; display:flex; gap:10px; align-items:stretch; }
+  .stat{ background:var(--panel); border:1px solid var(--line); border-radius:12px;
+         padding:5px 14px 6px; text-align:center; min-width:86px; }
+  .stat .k{ font-size:10px; font-weight:800; letter-spacing:.22em; color:var(--dim); }
+  .stat .v{ font-size:21px; font-weight:900; line-height:1.15; font-variant-numeric:tabular-nums; }
+  .stat .v.hearts{ color:var(--coral); letter-spacing:.14em; font-size:18px; padding-top:2px; }
+  main{ flex:1; display:flex; gap:14px; min-height:0; align-items:center; justify-content:center; }
+  #boardWrap{ position:relative; flex:0 1 auto; width:min(960px,100%); aspect-ratio:3/2;
+    max-height:100%; border-radius:18px; overflow:hidden;
+    border:1px solid rgba(163,230,53,.35);
+    box-shadow:0 24px 60px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.35); background:#10281f; }
+  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  aside{ width:272px; flex:none; display:flex; flex-direction:column; gap:10px; }
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:13px 15px;
+         backdrop-filter:blur(4px); }
+  .card h2{ font-size:11px; font-weight:800; letter-spacing:.24em; color:var(--dim); margin-bottom:9px; }
+  #tiles{ display:flex; flex-wrap:wrap; gap:5px; }
+  .tile{ flex:1 1 0; max-width:40px; min-width:0; height:42px; border-radius:8px; display:grid; place-items:center;
+    font-size:21px; font-weight:900; background:rgba(247,243,227,.08);
+    border:1.5px dashed rgba(247,243,227,.35); color:rgba(247,243,227,.45);
+    transition:all .18s ease; }
+  .tile.done{ background:linear-gradient(180deg,#bef264,#65a30d); border:1.5px solid #d9f99d;
+    color:#1a2e05; transform:translateY(-2px); box-shadow:0 5px 12px rgba(101,163,13,.45); }
+  .tile.next{ border:2px solid var(--amber); color:var(--amber); background:rgba(251,191,36,.12);
+    animation:pulse 1s ease-in-out infinite; }
+  @keyframes pulse{ 50%{ transform:scale(1.1); box-shadow:0 0 0 5px rgba(251,191,36,.18);} }
+  #nextLine{ margin-top:10px; font-size:14.5px; font-weight:700; color:var(--ink); }
+  #nextLine b{ color:var(--amber); font-size:17px; }
+  #inkBar{ height:11px; border-radius:6px; background:rgba(247,243,227,.12); overflow:hidden; }
+  #inkFill{ height:100%; width:100%; border-radius:6px;
+    background:linear-gradient(90deg,#38bdf8,#a3e635); transition:width .2s linear; }
+  #inkFill.low{ background:linear-gradient(90deg,#fb7185,#fbbf24); }
+  .rowBetween{ display:flex; justify-content:space-between; align-items:baseline; }
+  #combo{ font-size:22px; font-weight:900; color:var(--amber); }
+  .how{ font-size:13.5px; line-height:1.5; color:var(--dim); font-weight:600; }
+  .how b{ color:var(--ink); } .how .bad{ color:var(--coral); } .how .good{ color:var(--lime); }
+  .btns{ display:flex; gap:8px; }
+  button{ font:inherit; cursor:pointer; border-radius:11px; border:1px solid var(--line);
+    background:rgba(247,243,227,.09); color:var(--ink); font-weight:800; font-size:13px;
+    padding:9px 10px; flex:1; letter-spacing:.05em; transition:all .15s; }
+  button:hover{ background:rgba(247,243,227,.18); transform:translateY(-1px); }
+  button.primary{ background:linear-gradient(180deg,#bef264,#65a30d); color:#1a2e05; border-color:#d9f99d;
+    box-shadow:0 8px 20px rgba(101,163,13,.4); }
+  #dpad{ display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+  #dpad button{ padding:11px 0; font-size:17px; }
+  #dpad .sp{ visibility:hidden; }
+  footer{ display:flex; justify-content:space-between; color:var(--dim);
+    font-size:12.5px; font-weight:600; letter-spacing:.03em; }
+  kbd{ background:rgba(247,243,227,.14); border:1px solid var(--line); border-bottom-width:2.5px;
+    border-radius:5px; padding:0 6px; font-family:inherit; font-weight:800; color:var(--ink); }
+  /* overlays */
+  .overlay{ position:absolute; inset:0; display:grid; place-items:center; z-index:5;
+    background:radial-gradient(640px 420px at 50% 46%, rgba(6,24,20,.55), rgba(6,24,20,.88));
+    opacity:1; transition:opacity .25s; }
+  .overlay.hidden{ opacity:0; pointer-events:none; }
+  .sheet{ text-align:center; max-width:560px; padding:26px 34px; }
+  .sheet .big{ font-size:58px; font-weight:900; letter-spacing:.1em; line-height:1.02;
+    text-shadow:0 6px 30px rgba(0,0,0,.6); }
+  .sheet .big .w{ color:var(--lime); } .sheet .big .dot{ color:var(--amber); }
+  .sheet .hook{ margin-top:9px; font-size:19px; font-weight:800; color:var(--amber); letter-spacing:.03em; }
+  .rules{ margin:20px auto 4px; text-align:left; display:grid; gap:9px; max-width:440px;
+    font-size:15.5px; font-weight:650; line-height:1.4; }
+  .rules > div{ position:relative; padding-left:38px; }
+  .rules .ic{ position:absolute; left:0; top:1px; display:grid; place-items:center; width:27px; height:27px;
+    border-radius:8px; font-weight:900; font-size:14px; }
+  .ic.g{ background:#65a30d; color:#ecfccb; } .ic.r{ background:#be123c; color:#ffe4e6; }
+  .ic.b{ background:#0369a1; color:#e0f2fe; }
+  .sheet .play{ margin-top:22px; font-size:19px; padding:14px 46px; border-radius:14px; flex:none; }
+  .sheet .keys{ margin-top:14px; color:var(--dim); font-size:13px; font-weight:650; }
+  #spelledList{ margin:14px auto 2px; display:flex; flex-wrap:wrap; gap:6px; justify-content:center; max-width:480px; }
+  #spelledList span{ background:rgba(163,230,53,.16); border:1px solid rgba(163,230,53,.5);
+    color:#d9f99d; font-weight:800; font-size:13px; letter-spacing:.12em;
+    padding:4px 10px; border-radius:999px; }
+  #finalScore{ font-size:19px; font-weight:900; margin-top:10px; white-space:nowrap; }
+  #finalScore b{ color:var(--amber); }
+  #toast{ position:absolute; left:50%; top:16px; transform:translateX(-50%) translateY(-8px); z-index:6;
+    background:rgba(6,24,20,.88); border:1px solid rgba(251,191,36,.55); color:var(--ink);
+    font-weight:850; font-size:16px; letter-spacing:.04em; padding:9px 20px; border-radius:999px;
+    opacity:0; transition:all .22s; pointer-events:none; white-space:nowrap; }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  #status{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  @media (max-width:860px){
+    aside{ width:210px; } .tagline{ display:none; } .logo{ font-size:23px; }
+    .stat{ min-width:64px; padding:4px 8px; } .sheet .big{ font-size:40px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div>
+      <div class="logo">SPELL<span class="w">WORM</span><span class="dot">.</span></div>
+      <div class="tagline">Eat the word. In order. Don’t bite the decoys.</div>
+    </div>
+    <div class="hud">
+      <div class="stat"><div class="k">SCORE</div><div class="v" id="score">0</div></div>
+      <div class="stat"><div class="k">LEVEL</div><div class="v" id="level">1</div></div>
+      <div class="stat"><div class="k">HEARTS</div><div class="v hearts" id="hearts">♥♥♥</div></div>
+      <div class="stat"><div class="k">BEST</div><div class="v" id="best">0</div></div>
+    </div>
+  </header>
+
+  <main>
+    <div id="boardWrap">
+      <canvas id="game" width="960" height="640"
+        aria-label="Spellworm board: steer the worm to eat the letters of the target word in order"></canvas>
+      <div id="toast"></div>
+
+      <div class="overlay" id="startOverlay">
+        <div class="sheet">
+          <div class="big">SPELL<span class="w">WORM</span><span class="dot">.</span></div>
+          <div class="hook">The worm carries the word on its back.</div>
+          <div class="rules">
+            <div><span class="ic g">A</span>Steer to the <b>next letter</b> of the target word — in order. Eaten letters ride on the worm.</div>
+            <div><span class="ic r">✕</span>Wrong letters are decoys: bite one and you <b>shrink</b>, lose your combo and spill ink.</div>
+            <div><span class="ic b">◷</span>Finish the word before the <b>ink runs out</b>. Walls and your own tail cost a heart.</div>
+          </div>
+          <button class="primary play" id="playBtn">▶&ensp;START SPELLING</button>
+          <div class="keys"><kbd>←↑↓→</kbd> or <kbd>WASD</kbd> steer · swipe / D-pad on touch · <kbd>Space</kbd> pause</div>
+        </div>
+      </div>
+
+      <div class="overlay hidden" id="overOverlay">
+        <div class="sheet">
+          <div class="big">OUT OF<br><span class="w">INK</span><span class="dot">.</span></div>
+          <div id="finalScore"></div>
+          <div id="spelledList"></div>
+          <button class="primary play" id="againBtn">↻&ensp;SPELL AGAIN</button>
+          <div class="keys">Press <kbd>Enter</kbd> to restart</div>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="card">
+        <h2>TARGET WORD</h2>
+        <div id="tiles"></div>
+        <div id="nextLine"></div>
+      </div>
+      <div class="card">
+        <div class="rowBetween"><h2 style="margin:0">INK</h2><div id="combo"></div></div>
+        <div id="inkBar" style="margin-top:9px"><div id="inkFill"></div></div>
+        <div class="how" style="margin-top:8px">Eat a <b style="color:#7dd3fc">✦ ink drop</b> for +5s.
+          Stuck? The next letter <b>glows gold</b> after a few seconds.</div>
+      </div>
+      <div class="card how">
+        <h2>HOW IT WORKS</h2>
+        <span class="good">●</span> Correct letter: <b>+points</b>, grow, combo up.<br>
+        <span class="bad">●</span> Decoy letter: shrink, combo gone, <b>−4s ink</b>.<br>
+        <span style="color:#7dd3fc">●</span> Hold <b>Shift</b> to dash — faster, but ink drains 2.2×.<br>
+        <span style="color:#fbbf24">●</span> Each word is longer &amp; faster. Stones appear from level 3.
+      </div>
+      <div class="btns">
+        <button id="pauseBtn">❚❚ PAUSE</button>
+        <button id="soundBtn">SOUND ON</button>
+        <button id="restartBtn">↻ RESTART</button>
+      </div>
+      <div id="dpad" aria-label="Touch steering pad">
+        <span class="sp"></span><button data-dir="up" aria-label="Up">▲</button><span class="sp"></span>
+        <button data-dir="left" aria-label="Left">◀</button><button data-dir="down" aria-label="Down">▼</button><button data-dir="right" aria-label="Right">▶</button>
+      </div>
+    </aside>
+  </main>
+
+  <footer>
+    <span>Steer <kbd>←↑↓→</kbd>/<kbd>WASD</kbd> · hold <kbd>Shift</kbd> to dash · swipe works too</span>
+    <span id="footNote">A word game about spelling under pressure — no dictionary, just nerve.</span>
+  </footer>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+
+<script>
+"use strict";
+/* SPELLWORM — steer a worm to eat a target word's letters in order.
+   Eaten letters ride on the worm's back; decoy letters shrink it.
+   Single file, no network, no assets: canvas + WebAudio synth only. */
+
+const COLS = 24, ROWS = 16, CELL = 40;
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+/* ---------- seeded rng (deterministic screenshots via ?seed=) ---------- */
+const params = new URLSearchParams(location.search);
+let rngState = (parseInt(params.get("seed") || "7", 10) >>> 0) || 7;
+function rnd(){ rngState = (rngState * 1664525 + 1013904223) >>> 0; return rngState / 4294967296; }
+function ri(n){ return Math.floor(rnd() * n); }
+function pick(a){ return a[ri(a.length)]; }
+
+/* ---------- word pools by length ---------- */
+const WORDS = {
+  3:["CAT","FOX","OWL","BEE","EGG","JAM","ZIP","OAK","ELM","YAK"],
+  4:["MOON","FROG","CAKE","STAR","WOLF","BEAR","KITE","PLUM","SNOW","FERN"],
+  5:["APPLE","RIVER","TIGER","LEMON","CLOUD","PIANO","ZEBRA","ORBIT","MAPLE","OTTER"],
+  6:["ORCHID","BANANA","ROCKET","VELVET","WALNUT","CANDLE","JUNGLE","MUFFIN","PENCIL","QUARTZ"],
+  7:["LANTERN","OCTOPUS","RAINBOW","BICYCLE","PENGUIN","HARVEST","MYSTERY","COMPASS","FEATHER","DOLPHIN"],
+  8:["ELEPHANT","UMBRELLA","KEYBOARD","SNOWBALL","CINNAMON","MOONBEAM","STARFISH","SEASHELL","MOUNTAIN","SUNSHINE"],
+  9:["MOONLIGHT","WATERFALL","BUTTERFLY","LABYRINTH","ADVENTURE","SOMETHING","CHOCOLATE","FIREWORKS","BOOKSHELF","PINEAPPLE"]
+};
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/* ---------- state ---------- */
+let mode = "start";            // start | playing | paused | clearing | over
+let frozen = false;            // screenshot frames
+let worm = [], prevWorm = [], dir = {x:1,y:0}, queued = [];
+let letters = [], walls = [], particles = [], floaters = [];
+let word = "MOON", progress = 0, level = 1, score = 0, hearts = 3;
+let combo = 0, ink = 30, inkMax = 30, sinceEat = 0, shake = 0, flash = 0;
+let spelled = [], recentWords = [], stepMs = 150, acc = 0, lastT = 0, clearTimer = 0;
+let dashing = false;   // hold Shift: nearly double speed, ink drains 2.2x as fast
+let best = 0;
+try { best = parseInt(localStorage.getItem("spellworm-best") || "0", 10) || 0; } catch(e){}
+
+/* ---------- audio (tiny synth, starts on first gesture) ---------- */
+let audio = null, soundOn = true;
+function beep(freq, dur, type, vol, when){
+  if (!soundOn) return;
+  try{
+    if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    const t = audio.currentTime + (when || 0);
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type || "sine"; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(vol || .12, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur + .02);
+  }catch(e){}
+}
+const sfx = {
+  eat(){ beep(520 + combo * 60, .14, "triangle", .14); beep(780 + combo * 60, .18, "sine", .08, .04); },
+  wrong(){ beep(160, .22, "sawtooth", .09); beep(120, .26, "sawtooth", .07, .05); },
+  bonk(){ beep(90, .3, "square", .1); },
+  ink(){ beep(980, .16, "sine", .1); beep(1320, .2, "sine", .08, .07); },
+  word(){ [523,659,784,1047].forEach((f,i)=>beep(f,.24,"triangle",.13,i*.09)); },
+  over(){ [392,330,262,196].forEach((f,i)=>beep(f,.34,"triangle",.12,i*.16)); }
+};
+
+/* ---------- helpers ---------- */
+const key = (x,y) => x + "," + y;
+function occupied(){
+  const s = new Set();
+  worm.forEach(p => s.add(key(p.x,p.y)));
+  walls.forEach(p => s.add(key(p.x,p.y)));
+  letters.forEach(p => s.add(key(p.x,p.y)));
+  return s;
+}
+function freeCell(minHeadDist){
+  const occ = occupied(), head = worm[0] || {x:12,y:8};
+  for (let tries = 0; tries < 300; tries++){
+    const x = ri(COLS), y = ri(ROWS);
+    if (occ.has(key(x,y))) continue;
+    if (Math.abs(x-head.x) + Math.abs(y-head.y) < (minHeadDist || 3)) continue;
+    return {x,y};
+  }
+  return null;
+}
+function spawnLetter(ch, kind){
+  const c = freeCell(3); if (!c) return;
+  letters.push({x:c.x, y:c.y, ch, kind, phase: rnd() * Math.PI * 2});
+}
+function decoyChar(){
+  const next = word[progress];
+  // half the decoys are letters from later in the word (the real trap),
+  // half are plausible neighbours from the alphabet
+  for (let i = 0; i < 40; i++){
+    let ch;
+    if (rnd() < .5 && word.length > progress + 1) ch = word[progress + 1 + ri(word.length - progress - 1)];
+    else ch = ALPHABET[ri(26)];
+    if (ch !== next) return ch;
+  }
+  return next === "Q" ? "Z" : "Q";
+}
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._h); toast._h = setTimeout(()=>t.classList.remove("show"), 1700);
+}
+function burst(x, y, color, n){
+  for (let i = 0; i < (n || 16); i++){
+    const a = rnd() * Math.PI * 2, sp = .6 + rnd() * 2.6;
+    particles.push({x:x*CELL+CELL/2, y:y*CELL+CELL/2, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - .8,
+                    life:1, color, r:2 + rnd()*3.4});
+  }
+}
+function floater(x, y, text, color){
+  floaters.push({x:x*CELL+CELL/2, y:y*CELL, text, color, life:1});
+}
+
+/* ---------- game setup ---------- */
+function makeWalls(){
+  walls = [];
+  if (level < 3) return;
+  const patterns = [
+    [{x:5,y:4},{x:5,y:5},{x:18,y:10},{x:18,y:11}],
+    [{x:11,y:3},{x:12,y:3},{x:11,y:12},{x:12,y:12},{x:4,y:8},{x:19,y:7}],
+    [{x:6,y:4},{x:6,y:5},{x:6,y:6},{x:17,y:9},{x:17,y:10},{x:17,y:11},{x:11,y:7},{x:12,y:8}]
+  ];
+  walls = patterns[Math.min(level - 3, patterns.length - 1)].slice();
+}
+function resetWorm(len){
+  const cy = 8, cx = 7;
+  worm = []; for (let i = 0; i < (len || 5); i++) worm.push({x:cx - i, y:cy});
+  prevWorm = worm.map(p => ({...p}));
+  dir = {x:1, y:0}; queued = [];
+}
+function newWord(){
+  const len = Math.min(2 + level, 9);   // level 1 spells 3 letters, level 7+ spells 9
+  let w;
+  do { w = pick(WORDS[len]); } while (recentWords.includes(w));
+  recentWords.push(w); if (recentWords.length > 4) recentWords.shift();
+  word = w; progress = 0; combo = 0; sinceEat = 0;
+  inkMax = ink = Math.max(20, 22 + len * 2.4 - Math.min(level, 7));
+  stepMs = Math.max(84, 152 - level * 7);
+  makeWalls();
+  letters = [];
+  for (let i = 0; i < word.length; i++) spawnLetter(word[i], "need");
+  const decoys = Math.min(5 + level, 11);
+  for (let i = 0; i < decoys; i++) spawnLetter(decoyChar(), "decoy");
+  if (rnd() < .75) spawnLetter("✦", "ink");
+  renderTiles(); syncHud();
+}
+function startGame(){
+  score = 0; hearts = 3; level = 1; spelled = []; recentWords = [];
+  particles = []; floaters = [];
+  resetWorm(5); newWord();
+  mode = "playing";
+  $("startOverlay").classList.add("hidden");
+  $("overOverlay").classList.add("hidden");
+  $("status").textContent = "Spell " + word + ". Next letter " + word[0] + ".";
+  toast("Spell  " + word.split("").join(" · "));
+}
+function gameOver(){
+  mode = "over"; sfx.over(); floaters = [];
+  if (score > best){ best = score; try{ localStorage.setItem("spellworm-best", String(best)); }catch(e){} }
+  $("finalScore").innerHTML = "You spelled <b>" + spelled.length + "</b> word" + (spelled.length === 1 ? "" : "s") +
+    " · Score <b>" + score + "</b>" + (score >= best && score > 0 ? " · new best!" : " · best " + best);
+  $("spelledList").innerHTML = spelled.map(w => "<span>" + w + "</span>").join("") ||
+    "<span>no words yet — the worm believes in you</span>";
+  $("overOverlay").classList.remove("hidden");
+  syncHud();
+}
+
+/* ---------- core step ---------- */
+function step(){
+  if (queued.length){
+    const d = queued.shift();
+    if (!(d.x === -dir.x && d.y === -dir.y)) dir = d;
+  }
+  prevWorm = worm.map(p => ({...p}));
+  const head = {x: worm[0].x + dir.x, y: worm[0].y + dir.y};
+  const hitWall = head.x < 0 || head.y < 0 || head.x >= COLS || head.y >= ROWS ||
+                  walls.some(w => w.x === head.x && w.y === head.y);
+  const hitSelf = worm.slice(0, -1).some(p => p.x === head.x && p.y === head.y);
+  if (hitWall || hitSelf){ bonk(); return; }
+  worm.unshift(head);
+
+  const li = letters.findIndex(l => l.x === head.x && l.y === head.y);
+  if (li === -1){ worm.pop(); return; }
+  const eaten = letters.splice(li, 1)[0];
+
+  if (eaten.kind === "ink"){
+    ink = Math.min(inkMax + 6, ink + 5); sfx.ink();
+    burst(head.x, head.y, "#7dd3fc", 14); floater(head.x, head.y, "+5s ink", "#7dd3fc");
+    worm.pop(); syncHud(); return;
+  }
+  if (eaten.ch === word[progress]){
+    progress++; combo++; sinceEat = 0;
+    const pts = 50 + combo * 10; score += pts;
+    sfx.eat(); burst(head.x, head.y, "#a3e635", 18);
+    floater(head.x, head.y, "+" + pts, "#d9f99d");
+    // worm keeps the new segment: it literally grows by the letter
+    renderTiles();
+    if (progress >= word.length){ wordComplete(); }
+    else $("status").textContent = "Good. Next letter " + word[progress] + ".";
+  } else {
+    // decoy bite: shrink two, combo gone, ink spills
+    combo = 0; ink = Math.max(1, ink - 4); shake = 9; flash = 1;
+    sfx.wrong(); burst(head.x, head.y, "#fb7185", 16);
+    floater(head.x, head.y, "decoy! −4s", "#fda4af");
+    toast("✕  That was a decoy — you need " + word[progress]);
+    worm.pop();
+    if (worm.length > 4){ worm.pop(); if (worm.length > 4) worm.pop(); }
+    // put the bitten letter back out there (it may still be needed later)
+    const stillNeeded = word.slice(progress).includes(eaten.ch);
+    spawnLetter(stillNeeded ? eaten.ch : decoyChar(), stillNeeded ? "need" : "decoy");
+    $("status").textContent = "Decoy. You need " + word[progress] + ".";
+  }
+  syncHud();
+}
+function bonk(){
+  hearts--; combo = 0; shake = 12; flash = 1; sfx.bonk();
+  burst(worm[0].x, worm[0].y, "#fbbf24", 20);
+  if (hearts <= 0){ syncHud(); gameOver(); return; }
+  toast("Bonk! " + hearts + (hearts === 1 ? " heart" : " hearts") + " left");
+  const len = Math.max(5, worm.length - 2);
+  resetWorm(len);
+  ink = Math.max(ink, inkMax * .45);
+  syncHud();
+}
+function wordComplete(){
+  const bonus = 100 * word.length + Math.round(ink) * 5;
+  score += bonus; spelled.push(word);
+  sfx.word();
+  worm.forEach((p,i)=>{ if (i % 2 === 0) burst(p.x, p.y, i % 4 ? "#fbbf24" : "#a3e635", 10); });
+  floater(worm[0].x, worm[0].y - 1, word + "  +" + bonus, "#fbbf24");
+  toast("✓  " + word + " spelled!  +" + bonus);
+  mode = "clearing"; clearTimer = 1050;
+  level++;
+  syncHud();
+}
+
+/* ---------- HUD ---------- */
+function renderTiles(){
+  $("tiles").innerHTML = word.split("").map((ch, i) =>
+    '<div class="tile' + (i < progress ? " done" : i === progress ? " next" : "") + '">' + ch + "</div>"
+  ).join("");
+  $("nextLine").innerHTML = progress < word.length
+    ? 'Hunt for <b>' + word[progress] + '</b> — letter ' + (progress + 1) + ' of ' + word.length
+    : 'Word complete!';
+}
+function syncHud(){
+  $("score").textContent = score;
+  $("level").textContent = level;
+  $("best").textContent = Math.max(best, score);
+  $("hearts").textContent = "♥".repeat(Math.max(0, hearts)) + "♡".repeat(Math.max(0, 3 - hearts));
+  $("combo").textContent = combo >= 2 ? "combo ×" + combo : "";
+  const pct = Math.max(0, Math.min(100, ink / inkMax * 100));
+  $("inkFill").style.width = pct + "%";
+  $("inkFill").classList.toggle("low", ink < 7);
+}
+
+/* ---------- drawing ---------- */
+const stars = Array.from({length:70}, () => ({x:rnd()*960, y:rnd()*640, r:.7+rnd()*1.7, p:rnd()*6.28}));
+const tufts = Array.from({length:90}, () => ({x:rnd()*960, y:560+rnd()*76, h:9+rnd()*20, p:rnd()*6.28}));
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function draw(now, t){
+  ctx.save();
+  if (shake > 0){ ctx.translate((rnd()-.5)*shake, (rnd()-.5)*shake); shake *= .82; if (shake < .4) shake = 0; }
+  // board
+  const bg = ctx.createLinearGradient(0,0,0,640);
+  bg.addColorStop(0,"#173d2e"); bg.addColorStop(.6,"#122f27"); bg.addColorStop(1,"#0e2620");
+  ctx.fillStyle = bg; ctx.fillRect(-16,-16,992,672);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++)
+    if ((x + y) % 2 === 0){ ctx.fillStyle = "rgba(247,243,227,.035)"; ctx.fillRect(x*CELL,y*CELL,CELL,CELL); }
+  stars.forEach(s => {
+    ctx.globalAlpha = .25 + .35 * (0.5 + 0.5 * Math.sin(now/900 + s.p));
+    ctx.fillStyle = "#fef9c3"; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.29); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  // moon
+  ctx.fillStyle = "#fef3c7"; ctx.beginPath(); ctx.arc(892, 58, 26, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#173d2e"; ctx.beginPath(); ctx.arc(880, 50, 22, 0, 6.29); ctx.fill();
+  // grass
+  ctx.strokeStyle = "rgba(101,163,13,.5)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+  tufts.forEach(g => {
+    const sway = Math.sin(now/1100 + g.p) * 3;
+    ctx.beginPath(); ctx.moveTo(g.x, 640);
+    ctx.quadraticCurveTo(g.x + sway, 640 - g.h*.6, g.x + sway*1.7, 640 - g.h); ctx.stroke();
+  });
+  // walls (stones)
+  walls.forEach(w => {
+    const x = w.x*CELL, y = w.y*CELL;
+    ctx.fillStyle = "rgba(0,0,0,.35)"; roundRect(x+4,y+7,33,29,9); ctx.fill();
+    const g = ctx.createLinearGradient(x,y,x,y+40);
+    g.addColorStop(0,"#8b98a5"); g.addColorStop(1,"#55636f");
+    ctx.fillStyle = g; roundRect(x+3,y+3,34,34,10); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.28)"; roundRect(x+8,y+6,15,8,4); ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = 1.5; roundRect(x+3,y+3,34,34,10); ctx.stroke();
+  });
+  // letter orbs
+  const hinting = sinceEat > 6 && mode === "playing";
+  letters.forEach(l => {
+    const bob = Math.sin(now/420 + l.phase) * 2.6;
+    const cx = l.x*CELL + 20, cy = l.y*CELL + 20 + bob;
+    const isNext = l.ch === word[progress] && l.kind === "need";
+    ctx.fillStyle = "rgba(0,0,0,.32)";
+    ctx.beginPath(); ctx.ellipse(cx, l.y*CELL + 35, 13, 4.5, 0, 0, 6.29); ctx.fill();
+    if (l.kind === "ink"){
+      ctx.shadowColor = "#38bdf8"; ctx.shadowBlur = 18;
+      ctx.fillStyle = "#0ea5e9"; ctx.beginPath(); ctx.arc(cx, cy, 14, 0, 6.29); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = "#f0f9ff";
+      ctx.font = "900 17px 'Avenir Next','Segoe UI',sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("✦", cx, cy + 1);
+      return;
+    }
+    if (hinting && isNext){
+      const r = 19 + Math.sin(now/180) * 3.5;
+      ctx.strokeStyle = "rgba(251,191,36,.95)"; ctx.lineWidth = 3;
+      ctx.shadowColor = "#fbbf24"; ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.29); ctx.stroke(); ctx.shadowBlur = 0;
+    }
+    const g = ctx.createRadialGradient(cx-6, cy-8, 3, cx, cy, 17);
+    g.addColorStop(0, "#fffbeb"); g.addColorStop(.65, "#fde68a"); g.addColorStop(1, "#f59e0b");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 16.5, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = "rgba(120,53,15,.55)"; ctx.lineWidth = 1.6; ctx.stroke();
+    ctx.fillStyle = "#451a03";
+    ctx.font = "900 19px 'Avenir Next','Segoe UI',sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(l.ch, cx, cy + 1);
+  });
+  // worm (interpolated), letters of the word riding on its back
+  const pos = worm.map((p, i) => {
+    const q = prevWorm[Math.min(i, prevWorm.length - 1)] || p;
+    return {x:(q.x + (p.x - q.x) * t) * CELL + 20, y:(q.y + (p.y - q.y) * t) * CELL + 20};
+  });
+  for (let i = pos.length - 1; i >= 0; i--){
+    const p = pos[i], frac = i / Math.max(1, pos.length - 1);
+    const r = 17.5 - frac * 6.5;
+    ctx.fillStyle = "rgba(0,0,0,.3)";
+    ctx.beginPath(); ctx.ellipse(p.x, p.y + r*.82, r*.85, 4.5, 0, 0, 6.29); ctx.fill();
+    const g = ctx.createRadialGradient(p.x - r*.35, p.y - r*.4, 2, p.x, p.y, r + 2);
+    g.addColorStop(0, i === 0 ? "#ecfccb" : "#d9f99d");
+    g.addColorStop(.55, "#a3e635"); g.addColorStop(1, "#4d7c0f");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = "rgba(26,46,5,.5)"; ctx.lineWidth = 1.4; ctx.stroke();
+    if (i >= 1 && i <= progress){
+      ctx.fillStyle = "#1a2e05";
+      ctx.font = "900 " + Math.round(r * 1.05) + "px 'Avenir Next','Segoe UI',sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(word[i - 1], p.x, p.y + 1);
+    }
+  }
+  // head: eyes + tongue toward travel direction
+  if (pos.length){
+    const h = pos[0], dx = dir.x, dy = dir.y, px = -dy, py = dx;
+    if (Math.sin(now/300) > .55){ // flicking tongue
+      ctx.strokeStyle = "#fb7185"; ctx.lineWidth = 3; ctx.lineCap = "round";
+      const tx = h.x + dx*24, ty = h.y + dy*24;
+      ctx.beginPath(); ctx.moveTo(h.x + dx*15, h.y + dy*15); ctx.lineTo(tx, ty);
+      ctx.moveTo(tx, ty); ctx.lineTo(tx + dx*6 + px*5, ty + dy*6 + py*5);
+      ctx.moveTo(tx, ty); ctx.lineTo(tx + dx*6 - px*5, ty + dy*6 - py*5); ctx.stroke();
+    }
+    [-1, 1].forEach(s => {
+      const ex = h.x + dx*6 + px*8*s, ey = h.y + dy*6 + py*8*s;
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, ey, 6.4, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#1a2e05"; ctx.beginPath(); ctx.arc(ex + dx*2.6, ey + dy*2.6, 3.2, 0, 6.29); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex + dx*2.6 - 1, ey + dy*2.6 - 1.2, 1.2, 0, 6.29); ctx.fill();
+    });
+    ctx.strokeStyle = "rgba(26,46,5,.75)"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.arc(h.x + dx*9, h.y + dy*9, 6, Math.atan2(dy,dx) - .8, Math.atan2(dy,dx) + .8); ctx.stroke();
+  }
+  // particles + floaters
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += .07; p.life -= .022;
+    ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.29); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  floaters = floaters.filter(f => f.life > 0);
+  floaters.forEach(f => {
+    f.y -= .85; f.life -= .016;
+    ctx.globalAlpha = Math.max(0, Math.min(1, f.life * 1.6));
+    ctx.font = "900 19px 'Avenir Next','Segoe UI',sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.lineWidth = 4; ctx.strokeStyle = "rgba(6,24,20,.85)";
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  });
+  ctx.globalAlpha = 1;
+  if (flash > 0){
+    ctx.fillStyle = "rgba(251,113,133," + (flash * .22) + ")";
+    ctx.fillRect(-16,-16,992,672); flash -= .05;
+  }
+  if (mode === "paused"){
+    ctx.fillStyle = "rgba(6,24,20,.55)"; ctx.fillRect(0,0,960,640);
+    ctx.fillStyle = "#f7f3e3"; ctx.font = "900 44px 'Avenir Next','Segoe UI',sans-serif";
+    ctx.textAlign = "center"; ctx.fillText("PAUSED", 480, 312);
+    ctx.font = "700 17px 'Avenir Next','Segoe UI',sans-serif"; ctx.fillStyle = "#b9cdbd";
+    ctx.fillText("Space to keep spelling", 480, 346);
+  }
+  ctx.restore();
+}
+
+/* ---------- main loop ---------- */
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt = Math.min(100, now - (lastT || now)); lastT = now;
+  let t = 1;
+  if (!frozen){
+    if (mode === "playing"){
+      acc += dt; sinceEat += dt / 1000;
+      ink -= dt / 1000 * (dashing ? 2.2 : 1);
+      if (dashing && worm.length && rnd() < .7)
+        particles.push({x:worm[0].x*CELL+20-dir.x*16+(rnd()-.5)*14,
+                        y:worm[0].y*CELL+20-dir.y*16+(rnd()-.5)*14,
+                        vx:-dir.x*1.6, vy:-dir.y*1.6, life:.55, color:"#7dd3fc", r:2.2});
+      if (ink <= 0){
+        hearts--; combo = 0; flash = 1; sfx.bonk();
+        if (hearts <= 0){ ink = 0; syncHud(); gameOver(); }
+        else { toast("Out of ink! −1 heart, letters reshuffled"); ink = inkMax * .6; letters = [];
+               for (let i = progress; i < word.length; i++) spawnLetter(word[i], "need");
+               for (let i = 0; i < Math.min(5 + level, 11); i++) spawnLetter(decoyChar(), "decoy");
+               syncHud(); }
+      }
+      const effStep = dashing ? stepMs * .55 : stepMs;
+      while (acc >= effStep && mode === "playing"){ acc -= effStep; step(); }
+      t = Math.min(1, acc / effStep);
+      if ((frame._n = (frame._n || 0) + 1) % 6 === 0) syncHud();
+    } else if (mode === "clearing"){
+      clearTimer -= dt;
+      if (clearTimer <= 0){ mode = "playing"; newWord(); toast("Level " + level + " — spell  " + word.split("").join(" · ")); }
+    }
+  }
+  draw(now, mode === "playing" ? t : 1);
+}
+
+/* ---------- input ---------- */
+function setDir(x, y){
+  const last = queued.length ? queued[queued.length - 1] : dir;
+  if ((x === -last.x && y === -last.y) || (x === last.x && y === last.y)) return;
+  if (queued.length < 3) queued.push({x, y});
+}
+const DIRS = {ArrowUp:[0,-1],KeyW:[0,-1],ArrowDown:[0,1],KeyS:[0,1],
+              ArrowLeft:[-1,0],KeyA:[-1,0],ArrowRight:[1,0],KeyD:[1,0]};
+addEventListener("keydown", e => {
+  if (DIRS[e.code]){
+    e.preventDefault();
+    if (mode === "start" || mode === "over") return;
+    setDir(DIRS[e.code][0], DIRS[e.code][1]);
+  } else if (e.code === "Space"){
+    e.preventDefault();
+    if (mode === "start" || mode === "over") startGame();
+    else if (mode === "playing") mode = "paused";
+    else if (mode === "paused") mode = "playing";
+  } else if (e.code === "Enter"){
+    if (mode === "start" || mode === "over") startGame();
+  } else if (e.code === "KeyM"){ toggleSound(); }
+  else if (e.code === "KeyR"){ startGame(); }
+  else if (e.code === "ShiftLeft" || e.code === "ShiftRight"){ dashing = true; }
+});
+addEventListener("keyup", e => {
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") dashing = false;
+});
+let touchStart = null;
+canvas.addEventListener("pointerdown", e => { touchStart = {x:e.clientX, y:e.clientY}; });
+canvas.addEventListener("pointerup", e => {
+  if (!touchStart) return;
+  const dx = e.clientX - touchStart.x, dy = e.clientY - touchStart.y;
+  touchStart = null;
+  if (Math.hypot(dx, dy) < 24) return;
+  if (Math.abs(dx) > Math.abs(dy)) setDir(Math.sign(dx), 0); else setDir(0, Math.sign(dy));
+});
+document.querySelectorAll("#dpad button").forEach(b => {
+  const d = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[b.dataset.dir];
+  b.addEventListener("pointerdown", e => { e.preventDefault(); setDir(d[0], d[1]); });
+});
+function toggleSound(){
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+  if (soundOn) sfx.ink();
+}
+$("playBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", startGame);
+$("restartBtn").addEventListener("click", startGame);
+$("soundBtn").addEventListener("click", toggleSound);
+$("pauseBtn").addEventListener("click", () => {
+  if (mode === "playing") mode = "paused"; else if (mode === "paused") mode = "playing";
+});
+
+/* ---------- boot + screenshot states (?shot=start|play|end&seed=N) ---------- */
+resetWorm(6); level = 1; newWord(); syncHud();
+const shot = params.get("shot");
+if (shot === "play" || shot === "end"){
+  // a rich mid-game frame: level 4, LANTERN half-spelled on the worm's back
+  level = 5; score = 1840; hearts = 3; combo = 5;
+  spelled = ["MOON", "TIGER", "ORCHID"];
+  word = "LANTERN"; progress = 3; inkMax = 34; ink = 23; sinceEat = 2;
+  makeWalls();
+  worm = [{x:13,y:8},{x:12,y:8},{x:11,y:8},{x:10,y:8},{x:10,y:9},{x:10,y:10},{x:9,y:10},{x:8,y:10},{x:7,y:10}];
+  prevWorm = worm.map(p => ({...p})); dir = {x:1,y:0};
+  letters = [];
+  [[16,6,"T"],[19,11,"E"],[5,5,"R"],[20,4,"N"],[8,13,"A"],[15,13,"L"],
+   [4,11,"S"],[21,8,"O"],[12,3,"P"],[6,2,"M"],[18,14,"U"],[3,7,"D"]]
+   .forEach(([x,y,ch],i) => letters.push({x,y,ch,kind: i < 4 ? "need" : "decoy", phase:i*1.3}));
+  letters.push({x:16,y:11,ch:"✦",kind:"ink",phase:2});
+  burst(13, 8, "#a3e635", 12); floater(13, 7, "+100", "#d9f99d");
+  renderTiles(); syncHud();
+  $("startOverlay").classList.add("hidden");
+  mode = "playing"; frozen = true;
+  if (shot === "end"){
+    hearts = 0; spelled = ["MOON","TIGER","ORCHID","LANTERN","OCTOPUS"]; score = 3420;
+    frozen = true; gameOver();
+  }
+} else if (shot === "start"){
+  frozen = true;
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
